@@ -42,6 +42,7 @@ export default function TutorSidebar({ profile, pendingCount = 0 }: { profile?: 
   const name = profile?.name || 'Tutor';
   const initial = name.charAt(0).toUpperCase();
   const subject = profile?.subject || 'Mathematics';
+  const profilePictureUrl: string | null = profile?.profilePictureUrl || null;
 
   return (
     <div style={{
@@ -57,8 +58,12 @@ export default function TutorSidebar({ profile, pendingCount = 0 }: { profile?: 
             width: 44, height: 44, borderRadius: '50%',
             background: 'linear-gradient(135deg,#10B981,#059669)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: 'white', fontWeight: 700, fontSize: 18, flexShrink: 0,
-          }}>{initial}</div>
+            color: 'white', fontWeight: 700, fontSize: 18, flexShrink: 0, overflow: 'hidden',
+          }}>
+            {profilePictureUrl
+              ? <img src={profilePictureUrl} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              : initial}
+          </div>
           <div>
             <p style={{ fontSize: 14, fontWeight: 700, color: isDark ? '#F3F4F6' : '#111827', lineHeight: 1.2 }}>{name}</p>
             <p style={{ fontSize: 11, color: isDark ? '#8B968F' : '#9CA3AF' }}>Tutor · {subject}</p>

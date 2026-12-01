@@ -57,13 +57,35 @@ export const createClass = async (data: any) => {
 
 // PUT /api/courses/:id — update a course
 export const updateClass = async (id: number | string, data: any) => {
-  const response = await api.put(`/courses/${id}`, data);
+  // The `api` instance defaults Content-Type to application/json for every
+  // request; axios then JSON-stringifies FormData bodies (used here whenever
+  // the edit form attaches a new banner) instead of sending multipart, so
+  // multer's req.file on the backend ends up undefined and the uploaded
+  // banner is silently dropped. Clearing the header for FormData payloads
+  // lets axios/the browser set the correct multipart/form-data boundary
+  // instead; plain (non-FormData) payloads still get JSON-encoded normally.
+  const isFormData = typeof FormData !== 'undefined' && data instanceof FormData;
+  const response = await api.put(`/courses/${id}`, data, isFormData ? { headers: { 'Content-Type': null } } : undefined);
   return response.data;
 };
 
 // DELETE /api/courses/:id — delete a course
 export const deleteClass = async (id: number | string) => {
   const response = await api.delete(`/courses/${id}`);
+  return response.data;
+};
+
+export interface CourseFinancials {
+  fee?: number;
+  daysPerMonth?: number;
+  monthlySpend?: number;
+}
+
+// PATCH /api/courses/:id/financials — used by the Revenue Analytics page to
+// let a tutor set fee / days-per-month / monthly spend for one class without
+// touching (or requiring) any of the other course fields.
+export const updateCourseFinancials = async (id: number | string, data: CourseFinancials) => {
+  const response = await api.patch(`/courses/${id}/financials`, data);
   return response.data;
 };
 
@@ -81,6 +103,7 @@ export const classService = {
   getPlatformStats,
   createClass,
   updateClass,
+  updateCourseFinancials,
   deleteClass,
 };
 

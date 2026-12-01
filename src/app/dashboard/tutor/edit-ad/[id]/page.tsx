@@ -130,6 +130,11 @@ export default function EditAdPage() {
 
       await classService.updateClass(id, formData);
       setSubmitted(true);
+      // my-classes only fetches its data once on mount; if it's still sitting
+      // in Next's router cache from before this edit, navigating back to it
+      // would otherwise show the stale pre-edit banner/fields. refresh()
+      // invalidates that cache so it remounts and refetches on arrival.
+      router.refresh();
       setTimeout(() => {
         router.push('/dashboard/tutor/my-classes');
       }, 1500);
