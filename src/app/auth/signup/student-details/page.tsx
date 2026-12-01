@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { GoogleSignupVerifyResponse } from "@/services/authService";
 import Link from "next/link";
 import StudentRegistration from "../components/SignupForm/StudentRegistration";
 import { GoogleSignUpButton } from "@/components/auth/GoogleSignUpButton";
@@ -9,6 +10,7 @@ import { usePalette } from "@/hooks/usePalette";
 export default function StudentDetailsPage() {
   const palette = usePalette();
   const [googleError, setGoogleError] = useState("");
+  const [verification, setVerification] = useState<GoogleSignupVerifyResponse | null>(null);
 
   return (
     <div style={{ minHeight: "100vh", background: palette.bg, transition: "background 0.25s ease" }}>
@@ -81,7 +83,7 @@ export default function StudentDetailsPage() {
             {googleError}
           </div>
         )}
-        <GoogleSignUpButton role="student" onError={setGoogleError} />
+        <GoogleSignUpButton role="student" onError={setGoogleError} onVerified={setVerification} />
 
         <div style={{ display: "flex", alignItems: "center", gap: 14, margin: "22px 0" }}>
           <div style={{ flex: 1, height: 1, background: `linear-gradient(90deg, transparent, ${palette.border})` }} />
@@ -102,7 +104,7 @@ export default function StudentDetailsPage() {
         </div>
 
         {/* Form */}
-        <StudentRegistration />
+        <StudentRegistration googleVerification={verification} />
       </div>
     </div>
   );

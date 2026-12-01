@@ -1,36 +1,17 @@
 'use client';
 
 import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { authService } from '@/services/authService';
+import { authService, type GoogleSignupVerifyResponse } from '@/services/authService';
 import { GraduationCapIcon, ChalkboardIcon } from './icons';
 
 interface GoogleSignUpButtonProps {
   role: 'student' | 'tutor';
   onError: (message: string) => void;
+  onVerified: (verification: GoogleSignupVerifyResponse) => void;
 }
 
-/**
- * "Sign up with Google" button for the student/tutor signup pages.
- *
- * Unlike GoogleSignInButton (login page), the role is already known here
- * — it's implied by which signup page the user is on — so there's no
- * inline role picker. We always pass `role` straight through:
- *   - If no account exists yet for that Google email, the backend creates
- *     one with this role and a minimal profile (see googleAuthService.js).
- *   - If an account already exists, the backend just logs them in with
- *     their real stored role (role param is ignored), same as the plain
- *     login button — so clicking this on the wrong page for a returning
- *     user still works correctly rather than erroring.
- *
- * Reproduces the same localStorage/cookie persistence pattern used
- * everywhere else in the app (login page, email/password signup forms)
- * so middleware.ts and every service reading localStorage/cookies keep
- * working unmodified.
- */
-export function GoogleSignUpButton({ role, onError }: GoogleSignUpButtonProps) {
-  const router = useRouter();
+export function GoogleSignUpButton({ role, onError, onVerified }: GoogleSignUpButtonProps) {
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSuccess = async (credentialResponse: CredentialResponse) => {
@@ -41,26 +22,9 @@ export function GoogleSignUpButton({ role, onError }: GoogleSignUpButtonProps) {
 
     setIsLoading(true);
     try {
-      const response = await authService.loginWithGoogle(credentialResponse.credential, role);
-
-      if (!response || !response.user || !response.token) {
-        throw new Error('Invalid response from server. Please try again.');
-      }
-
-      const user = {
-        id: response.user.id,
-        email: response.user.email,
-        role: response.user.role,
-        fullName: response.user.fullName,
-      };
-
-      localStorage.setItem('token', response.token);
-      localStorage.setItem('user', JSON.stringify(user));
-      document.cookie = `user_role=${user.role}; path=/; max-age=${60 * 60 * 24 * 30}`;
-
-      if (user.role === 'tutor') router.push('/dashboard/tutor');
-      else if (user.role === 'admin') router.push('/dashboard/admin');
-      else router.push('/dashboard/student');
+      const verification = await authService.verifyGoogleSignup(credentialResponse.credential, role);
+      onError('');
+      onVerified(verification);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Google sign-up failed. Please try again.');
     } finally {
@@ -81,7 +45,7 @@ export function GoogleSignUpButton({ role, onError }: GoogleSignUpButtonProps) {
         {isLoading ? (
           <div className="gsu-loading">
             <span className="gsu-spinner" />
-            <span>Creating your account…</span>
+            <span>Verifying your Google account...</span>
           </div>
         ) : (
           <GoogleLogin

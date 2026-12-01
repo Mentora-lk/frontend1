@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { createTutor, createStudent, createSession, createAd } from '@/services/adminApi';
+import { useEffect, useState } from 'react';
+import { createTutor, createStudent, createSession, createAd, getStudents } from '@/services/adminApi';
+import { searchCourses } from '@/services/classService';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -282,14 +283,29 @@ function AddStudentSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: ()
 // ── Session Section ───────────────────────────────────────────────────────
 
 function AddSessionSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
-  const [form, setForm] = useState({ fullName: '', phone: '', school: '', grade: '', email: '', message: '', preferredMode: 'online', selectedDay: '', selectedTime: '' });
+  const [form, setForm] = useState({ classId: '', studentId: '', fullName: '', phone: '', school: '', grade: '', email: '', message: '', preferredMode: 'online', selectedDay: '', selectedTime: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  const [students, setStudents] = useState<{ user_id: number; full_name: string; email: string }[]>([]);
+  const [courses, setCourses] = useState<{ id: number; title: string }[]>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    Promise.all([getStudents(), searchCourses({ limit: 100 })])
+      .then(([studentRows, courseResult]) => {
+        setStudents(studentRows);
+        setCourses(courseResult.courses || []);
+      })
+      .catch(() => setError('Could not load students and classes.'));
+  }, [isOpen]);
+
   function validate() {
     const next: Record<string, string> = {};
+    if (!form.classId) next.classId = 'Select a class';
+    if (!form.studentId) next.studentId = 'Select a student';
     if (!form.fullName.trim()) next.fullName = 'Student name is required';
     if (!form.selectedDay.trim()) next.selectedDay = 'Day is required';
     if (!form.selectedTime.trim()) next.selectedTime = 'Time is required';
@@ -304,9 +320,9 @@ function AddSessionSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: ()
     if (!validate()) return;
     setLoading(true);
     try {
-      await createSession(form);
+      await createSession({ ...form, classId: Number(form.classId), studentId: Number(form.studentId) });
       setMessage('Session created successfully.');
-      setForm({ fullName: '', phone: '', school: '', grade: '', email: '', message: '', preferredMode: 'online', selectedDay: '', selectedTime: '' });
+      setForm({ classId: '', studentId: '', fullName: '', phone: '', school: '', grade: '', email: '', message: '', preferredMode: 'online', selectedDay: '', selectedTime: '' });
       setErrors({});
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to create session.');
@@ -321,6 +337,25 @@ function AddSessionSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: ()
         {message && <Banner type="success" text={message} />}
         {error && <Banner type="error" text={error} />}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          <div>
+            <label style={labelStyle} htmlFor="session-student">Student *</label>
+            <select id="session-student" value={form.studentId} onChange={(e) => {
+              const student = students.find(({ user_id }) => String(user_id) === e.target.value);
+              setForm({ ...form, studentId: e.target.value, fullName: student?.full_name || "", email: student?.email || "" });
+            }} style={errors.studentId ? inputErrorStyle : inputStyle}>
+              <option value="">Select a student</option>
+              {students.map((student) => <option key={student.user_id} value={student.user_id}>{student.full_name}</option>)}
+            </select>
+            {errors.studentId && <div style={fieldErrorStyle}>{errors.studentId}</div>}
+          </div>
+          <div>
+            <label style={labelStyle} htmlFor="session-class">Class *</label>
+            <select id="session-class" value={form.classId} onChange={(e) => setForm({ ...form, classId: e.target.value })} style={errors.classId ? inputErrorStyle : inputStyle}>
+              <option value="">Select a class</option>
+              {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
+            </select>
+            {errors.classId && <div style={fieldErrorStyle}>{errors.classId}</div>}
+          </div>
           <div>
             <label style={labelStyle}>Student Name *</label>
             <input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} style={errors.fullName ? inputErrorStyle : inputStyle} placeholder="Nimasha Silva" />
@@ -347,8 +382,8 @@ function AddSessionSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: ()
             <label style={labelStyle}>Preferred Mode</label>
             <select value={form.preferredMode} onChange={(e) => setForm({ ...form, preferredMode: e.target.value })} style={inputStyle}>
               <option value="online">Online</option>
-              <option value="in-person">In person</option>
-              <option value="hybrid">Hybrid</option>
+              <option value="offline">In person</option>
+              <option value="both">Hybrid</option>
             </select>
           </div>
           <div>

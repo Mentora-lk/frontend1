@@ -314,12 +314,6 @@ export default function StudentCommunityPage() {
     }
   };
 
-  const filteredCommunities = communities.filter(c => {
-    const matchesSearch = c.name?.toLowerCase().includes(searchQuery.toLowerCase()) || c.tutor_name?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesTag = selectedTag === 'All' || (c.tags && c.tags.includes(selectedTag));
-    return matchesSearch && matchesTag;
-  });
-
   const renderPosts = () => {
     const visiblePosts = posts.filter(post => !hiddenPostIds.includes(post.id));
     return (
@@ -806,7 +800,6 @@ export default function StudentCommunityPage() {
                 try {
                   setIsSubmitting(true);
                   await submitAssignment(uploadDeadline.id, selectedFile);
-                  setToastMessage(`Assignment "${selectedFile.name}" uploaded successfully!`);
                   setDeadlines(prev => prev.map(d => d.id === uploadDeadline.id ? { ...d, submitted: true } : d));
                   setUploadDeadline(null);
                   setSelectedFile(null);

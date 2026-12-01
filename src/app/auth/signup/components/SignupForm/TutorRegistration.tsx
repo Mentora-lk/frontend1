@@ -14,7 +14,7 @@ import {
   handleLinkHoverEnter,
   handleLinkHoverLeave,
 } from "@/utils/formStyles";
-import { authService } from "@/services/authService";
+import { authService, type GoogleSignupVerifyResponse } from "@/services/authService";
 import { EmailVerificationField } from "./EmailVerificationField";
 import { PasswordRequirements } from "@/components/auth/PasswordRequirements";
 import { PasswordInput } from "@/components/auth/PasswordInput";
@@ -36,7 +36,7 @@ type TimeSlot = {
   endTime: string;
 };
 
-export default function TutorRegistration() {
+export default function TutorRegistration({ googleVerification }: { googleVerification?: GoogleSignupVerifyResponse | null }) {
   const router = useRouter();
   const palette = usePalette();
   const [currentStep, setCurrentStep] = useState(1);
@@ -90,6 +90,15 @@ export default function TutorRegistration() {
   const [googleSignupToken, setGoogleSignupToken] = useState<string | null>(null);
   const [alreadyHasAccount, setAlreadyHasAccount] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
+
+  useEffect(() => {
+    if (!googleVerification) return;
+    setGoogleSignupToken(googleVerification.googleSignupToken);
+    setFormData((prev) => ({ ...prev, email: googleVerification.email, fullName: prev.fullName || googleVerification.name || "" }));
+    setEmailVerified(false);
+    setAlreadyHasAccount(false);
+    setError("");
+  }, [googleVerification]);
 
   const [newQualification, setNewQualification] = useState<Qualification>({
     id: "",

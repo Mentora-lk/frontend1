@@ -71,6 +71,13 @@ export const authService = {
     });
   },
 
+  async verifyGoogleSignup(idToken: string, role: "student" | "tutor"): Promise<GoogleSignupVerifyResponse> {
+    return apiCall<GoogleSignupVerifyResponse>("/api/auth/google/verify-signup", {
+      method: "POST",
+      body: JSON.stringify({ idToken, role }),
+    });
+  },
+
   async loginWithGoogle(idToken: string, role?: "student" | "tutor"): Promise<AuthResponse> {
     return apiCall<AuthResponse>("/api/auth/google", {
       method: "POST",

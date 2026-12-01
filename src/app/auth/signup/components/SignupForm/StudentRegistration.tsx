@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   getInputStyle,
@@ -13,14 +13,14 @@ import {
   handleLinkHoverEnter,
   handleLinkHoverLeave,
 } from "@/utils/formStyles";
-import { authService } from "@/services/authService";
+import { authService, type GoogleSignupVerifyResponse } from "@/services/authService";
 import { EmailVerificationField } from "./EmailVerificationField";
 import { PasswordRequirements } from "@/components/auth/PasswordRequirements";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { getPasswordError, isPasswordValid } from "@/lib/validators";
 import { usePalette } from "@/hooks/usePalette";
 
-export default function StudentRegistration() {
+export default function StudentRegistration({ googleVerification }: { googleVerification?: GoogleSignupVerifyResponse | null }) {
   const router = useRouter();
   const palette = usePalette();
 
@@ -45,6 +45,15 @@ export default function StudentRegistration() {
   const [googleSignupToken, setGoogleSignupToken] = useState<string | null>(null);
   const [alreadyHasAccount, setAlreadyHasAccount] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
+
+  useEffect(() => {
+    if (!googleVerification) return;
+    setGoogleSignupToken(googleVerification.googleSignupToken);
+    setFormData((prev) => ({ ...prev, email: googleVerification.email, fullName: prev.fullName || googleVerification.name || "" }));
+    setEmailVerified(false);
+    setAlreadyHasAccount(false);
+    setError("");
+  }, [googleVerification]);
 
   const grades = ["Grade 6", "Grade 7", "Grade 8", "Grade 9", "Grade 10", "Grade 11", "O/L", "A/L"];
   const languages = ["Sinhala", "English", "Tamil", "Bilingual"];

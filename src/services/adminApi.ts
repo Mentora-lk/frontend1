@@ -119,7 +119,7 @@ export const createStudent = async (data: { fullName: string; email: string; pas
   return res.data;
 };
 
-export const createSession = async (data: { fullName: string; phone?: string; school?: string; grade?: string; email?: string; message?: string; preferredMode?: string; selectedDay: string; selectedTime: string }) => {
+export const createSession = async (data: { classId: number; studentId: number; fullName: string; phone?: string; school?: string; grade?: string; email?: string; message?: string; preferredMode?: string; selectedDay: string; selectedTime: string }) => {
   const res = await axios.post(`${API_URL}/admin/sessions`, data, authHeaders());
   return res.data;
 };
