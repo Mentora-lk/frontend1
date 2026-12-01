@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import Navbar from "../../../components/navbar/Navbar";
 import { searchCourses, getPlatformStats } from "@/services/classService";
 import { usePalette } from "@/hooks/usePalette";
 import { useTheme } from "@/hooks/useTheme";
+import { MapPin, Search, SlidersHorizontal, Pencil, CreditCard } from "lucide-react";
 
 
 
@@ -16,7 +17,6 @@ const TESTIMONIALS = [
     quote:
       "This teacher is highly effective; I achieved an A in A/L ICT within just six months of guidance.",
     name: "Sonal Perera",
-    rating: 5,
     tutorName: "Jehan Fernando",
     tutorDesc:
       "An A/L ICT tutor who is currently completing a BSc in IT at the University of Moratuwa.",
@@ -26,7 +26,6 @@ const TESTIMONIALS = [
     quote:
       "Found the perfect maths tutor within minutes. My daughter's grades improved dramatically in just two months!",
     name: "Priya Wickramasinghe",
-    rating: 5,
     tutorName: "Kasun Fernando",
     tutorDesc:
       "Senior Mathematics tutor with 10+ years of experience coaching A/L students across Sri Lanka.",
@@ -34,40 +33,17 @@ const TESTIMONIALS = [
   },
 ];
 
-function Stars({ rating, size = 14 }: { rating: number; size?: number }) {
-  return (
-    <span style={{ display: "inline-flex", gap: 2 }}>
-      {[1, 2, 3, 4, 5].map((s) => (
-        <svg
-          key={s}
-          width={size}
-          height={size}
-          viewBox="0 0 24 24"
-          fill={s <= Math.round(rating) ? "#F59E0B" : "none"}
-          stroke="#F59E0B"
-          strokeWidth="1.5"
-        >
-          <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26" />
-        </svg>
-      ))}
-    </span>
-  );
-}
-
 function CourseCard({ course }: { course: any }) {
   const [hov, setHov] = useState(false);
   const palette = usePalette();
 
   // Handle both real backend data structure and missing fields
   const tutorName = (course.tutor?.name || course.tutor_name || course.tutor || 'Unknown Tutor').toString();
-  const location = (course.location || 'Sri Lanka').toString();
-  const rating = course.average_rating || course.rating || 0;
-  const reviews = course.review_count || course.reviews || 0;
-  const fee = Number(course.fee) || 0;
-  const image = (course.image || 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=400&q=80').toString();
-  const badge = course.badge || null;
-  const subject = (course.subject || 'Course').toString();
-  const mode = (course.mode || 'online').toString().toLowerCase();
+  const location  = (course.location || 'Sri Lanka').toString();
+  const fee       = Number(course.fee)    || 0;
+  const image     = (course.image || 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=400&q=80').toString();
+  const subject   = (course.subject || 'Course').toString();
+  const mode      = (course.mode || 'online').toString().toLowerCase();
 
   return (
     <Link href={`/classes/${course.id}`} style={{ textDecoration: "none" }}>
@@ -121,20 +97,6 @@ function CourseCard({ course }: { course: any }) {
             >
               {subject}
             </span>
-            {course.badge && (
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  padding: "3px 10px",
-                  borderRadius: 100,
-                  color: "white",
-                  background: "linear-gradient(135deg,#F59E0B,#EF4444)",
-                }}
-              >
-                {(course.badge || '').toString()}
-              </span>
-            )}
           </div>
           <div style={{ position: "absolute", bottom: 10, right: 12 }}>
             <span
@@ -178,12 +140,6 @@ function CourseCard({ course }: { course: any }) {
             {(course.title || 'Course').toString()}
           </h3>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 4 }}>
-            <Stars rating={rating} size={13} />
-            <span style={{ fontSize: 12, fontWeight: 700, color: "#F59E0B" }}>{rating}</span>
-            <span style={{ fontSize: 11, color: palette.textMuted }}>({reviews})</span>
-          </div>
-
           <p style={{ fontSize: 12, color: palette.textMuted, marginBottom: 4 }}>
             By <span style={{ fontWeight: 600, color: "#10B981" }}>{(tutorName || 'Unknown').toString()}</span>
           </p>
@@ -221,10 +177,7 @@ function CourseCard({ course }: { course: any }) {
                 gap: 4,
               }}
             >
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                <circle cx="12" cy="10" r="3" />
-              </svg>
+              <MapPin size={11} strokeWidth={2} />
               {(location || 'Sri Lanka').toString()}
             </span>
             <span style={{ fontSize: 14, fontWeight: 800, color: "#059669" }}>LKR {fee.toLocaleString()}</span>
@@ -240,9 +193,9 @@ export default function LandingPage() {
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const [searchQuery, setSearchQuery] = useState("");
+  const coursesRef = useRef<HTMLElement>(null);
   const [activeTag, setActiveTag] = useState("IT");
   const [filterSubject, setFilterSubject] = useState("All");
-  const [filterRating, setFilterRating] = useState(0);
   const [testimonialIdx, setTestimonialIdx] = useState(0);
   const [scrollY, setScrollY] = useState(0);
   const [priceRange, setPriceRange] = useState(5000);
@@ -295,20 +248,19 @@ export default function LandingPage() {
   const filteredCourses = (Array.isArray(courses) ? courses : [])
     .filter((c) => c && typeof c === 'object' && c.id) // Filter out empty/invalid objects
     .filter((c) => {
-      const tutorNameStr = (c.tutor?.name || c.tutor_name || c.tutor || '').toString().toLowerCase();
-      const titleStr = (c.title || '').toString().toLowerCase();
-      const subjectStr = (c.subject || '').toString().toLowerCase();
-      const matchSearch =
-        searchQuery.trim() === "" ||
-        titleStr.includes(searchQuery.toLowerCase()) ||
-        tutorNameStr.includes(searchQuery.toLowerCase()) ||
-        subjectStr.includes(searchQuery.toLowerCase());
-      const matchTag = activeTag === "IT" ? true : subjectStr.includes(activeTag.toLowerCase());
-      const matchSubject = filterSubject === "All" || c.subject === filterSubject;
-      const matchRating = filterRating === 0 || (c.average_rating || c.rating || 0) >= filterRating;
-      const matchFee = (c.fee || 0) <= priceRange;
-      return matchSearch && matchTag && matchSubject && matchRating && matchFee;
-    });
+    const tutorNameStr = (c.tutor?.name || c.tutor_name || c.tutor || '').toString().toLowerCase();
+    const titleStr = (c.title || '').toString().toLowerCase();
+    const subjectStr = (c.subject || '').toString().toLowerCase();
+    const matchSearch =
+      searchQuery.trim() === "" ||
+      titleStr.includes(searchQuery.toLowerCase()) ||
+      tutorNameStr.includes(searchQuery.toLowerCase()) ||
+      subjectStr.includes(searchQuery.toLowerCase());
+    const matchTag = activeTag === "IT" ? true : subjectStr.includes(activeTag.toLowerCase());
+    const matchSubject = filterSubject === "All" || c.subject === filterSubject;
+    const matchFee = (c.fee || 0) <= priceRange;
+    return matchSearch && matchTag && matchSubject && matchFee;
+  });
 
   return (
     <>
@@ -589,16 +541,18 @@ export default function LandingPage() {
 
               <div className="anim-fade-up delay-4 search-wrap">
                 <div style={{ flex: 1, display: "flex", alignItems: "center", padding: "0 18px", gap: 10 }}>
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2">
-                    <circle cx="11" cy="11" r="8" />
-                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  </svg>
+                  <Search size={17} color="#9CA3AF" strokeWidth={2} />
                   <input
                     className="search-input"
                     type="text"
                     placeholder="What you discover"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && searchQuery.trim()) {
+                        coursesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }
+                    }}
                   />
                 </div>
                 <button className="btn-green" style={{ borderRadius: 0, padding: "18px 26px", fontSize: 14, display: "flex", alignItems: "center", gap: 7 }}
@@ -607,17 +561,11 @@ export default function LandingPage() {
                       window.location.href = `/classes/search?q=${encodeURIComponent(searchQuery)}`;
                     }
                   }}>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <circle cx="11" cy="11" r="8" />
-                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  </svg>
+                  <Search size={15} strokeWidth={2.5} />
                   Search
                 </button>
               </div>
 
-              <p className="anim-fade-up delay-6" style={{ marginTop: 18, fontSize: 13, color: "rgba(255,255,255,0.38)", fontStyle: "italic" }}>
-                ඔබට අවශ්‍ය හොඳම ගුරුවරයෙකු හොයාගන්නේ?
-              </p>
 
               <div className="anim-fade-up cta-btns" style={{ display: "flex", gap: 12, marginTop: 22, flexWrap: "wrap" }}>
                 <Link href="/auth/signup">
@@ -635,9 +583,9 @@ export default function LandingPage() {
 
             <div className="hero-stats-col" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               {[
-                { label: "Active Tutors", val: `${(stats.activeTutors ?? 11).toLocaleString()}+`, icon: "👨‍🏫", cls: "float-a" },
-                { label: "Students Enrolled", val: `${(stats.studentsEnrolled ?? 14).toLocaleString()}+`, icon: "🎓", cls: "float-b" },
-                { label: "Subjects Available", val: `${(stats.subjectsAvailable ?? 16).toLocaleString()}+`, icon: "📚", cls: "float-c" },
+                { label: "Active Tutors", val: loading ? "—" : `${stats.activeTutors.toLocaleString()}+`, icon: "👨‍🏫", cls: "float-a" },
+                { label: "Students Enrolled", val: loading ? "—" : `${stats.studentsEnrolled.toLocaleString()}+`, icon: "🎓", cls: "float-b" },
+                { label: "Subjects Available", val: loading ? "—" : `${stats.subjectsAvailable.toLocaleString()}+`, icon: "📚", cls: "float-c" },
               ].map((s, i) => (
                 <div key={i} className={`stat-float ${s.cls} anim-fade-up`} style={{ animationDelay: `${0.5 + i * 0.18}s` }}>
                   <span style={{ fontSize: 30 }}>{s.icon}</span>
@@ -667,7 +615,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section style={{ maxWidth: 1280, margin: "0 auto", padding: "64px 6%" }}>
+        <section ref={coursesRef} style={{ maxWidth: 1280, margin: "0 auto", padding: "64px 6%" }}>
           <div style={{ display: "flex", gap: 36, alignItems: "flex-start" }}>
             <div className="sidebar" style={{ width: 230, flexShrink: 0 }}>
               <div className="filter-card">
@@ -692,11 +640,7 @@ export default function LandingPage() {
                       justifyContent: "center",
                     }}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="2">
-                      <line x1="4" y1="6" x2="20" y2="6" />
-                      <line x1="8" y1="12" x2="16" y2="12" />
-                      <line x1="11" y1="18" x2="13" y2="18" />
-                    </svg>
+                    <SlidersHorizontal size={16} color="#059669" strokeWidth={2} />
                   </div>
                   <h3 style={{ fontFamily: "'Playfair Display',serif", fontWeight: 700, fontSize: 16, color: palette.textPrimary }}>Filters</h3>
                 </div>
@@ -739,54 +683,9 @@ export default function LandingPage() {
                   </div>
                 </FilterGroup>
 
-                <FilterGroup label="Minimum Rating" isDark={isDark}>
-                  {[
-                    { v: 0, l: "Any" },
-                    { v: 4.5, l: "4.5+" },
-                    { v: 4.0, l: "4.0+" },
-                  ].map((r) => (
-                    <label
-                      key={r.v}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 7,
-                        marginBottom: 8,
-                        cursor: "pointer",
-                        fontSize: 13,
-                        color: palette.textSecondary,
-                      }}
-                    >
-                      <input type="radio" name="rating" checked={filterRating === r.v} onChange={() => setFilterRating(r.v)} />
-                      {r.v > 0 && <Stars rating={r.v} size={12} />}
-                      <span>{r.l}</span>
-                    </label>
-                  ))}
-                </FilterGroup>
-
-                <FilterGroup label="Availability" isDark={isDark}>
-                  {["Weekdays", "Weekends", "Evening Slots", "Morning Slots"].map((opt) => (
-                    <label
-                      key={opt}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 7,
-                        marginBottom: 8,
-                        cursor: "pointer",
-                        fontSize: 13,
-                        color: palette.textSecondary,
-                      }}
-                    >
-                      <input type="radio" name="avail" /> {opt}
-                    </label>
-                  ))}
-                </FilterGroup>
-
                 <button
                   onClick={() => {
                     setFilterSubject("All");
-                    setFilterRating(0);
                     setPriceRange(5000);
                   }}
                   style={{
@@ -906,10 +805,7 @@ export default function LandingPage() {
               {[
                 {
                   icon: (
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="1.8">
-                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                      <circle cx="12" cy="10" r="3" />
-                    </svg>
+                    <MapPin size={28} color="#059669" strokeWidth={1.8} />
                   ),
                   title: "Nearby Tutor",
                   desc: "Find tutors near your location, no matter where you are in Sri Lanka.",
@@ -917,10 +813,7 @@ export default function LandingPage() {
                 },
                 {
                   icon: (
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="1.8">
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                    </svg>
+                    <Pencil size={28} color="#059669" strokeWidth={1.8} />
                   ),
                   title: "Learn From the Best",
                   desc: "Filter and select verified top-rated tutors based on your preferences.",
@@ -928,10 +821,7 @@ export default function LandingPage() {
                 },
                 {
                   icon: (
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="1.8">
-                      <rect x="1" y="4" width="22" height="16" rx="2" />
-                      <line x1="1" y1="10" x2="23" y2="10" />
-                    </svg>
+                    <CreditCard size={28} color="#059669" strokeWidth={1.8} />
                   ),
                   title: "No Subscription Fees",
                   desc: "This platform is completely free to use. Pay only for the classes you take.",
@@ -964,7 +854,7 @@ export default function LandingPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(4,1fr)",
+                gridTemplateColumns: "repeat(3,1fr)",
                 gap: 1,
                 marginTop: 56,
                 borderRadius: 20,
@@ -973,10 +863,9 @@ export default function LandingPage() {
               }}
             >
               {[
-                { n: "1,200+", l: "Verified Tutors" },
-                { n: "25,000+", l: "Active Students" },
-                { n: "50+", l: "Subjects" },
-                { n: "4.8★", l: "Avg. Rating" },
+                { n: loading ? "—" : `${stats.activeTutors.toLocaleString()}+`, l: "Verified Tutors" },
+                { n: loading ? "—" : `${stats.studentsEnrolled.toLocaleString()}+`, l: "Active Students" },
+                { n: loading ? "—" : `${stats.subjectsAvailable.toLocaleString()}+`, l: "Subjects" },
               ].map((s, i) => (
                 <div key={i} style={{ background: palette.surface, padding: "28px 24px", textAlign: "center" }}>
                   <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 32, fontWeight: 900, color: "#10B981", lineHeight: 1 }}>
@@ -1055,8 +944,6 @@ export default function LandingPage() {
                   >
                     "{TESTIMONIALS[testimonialIdx].quote}"
                   </p>
-
-                  <Stars rating={TESTIMONIALS[testimonialIdx].rating} size={18} />
 
                   <div style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 12 }}>
                     <div
@@ -1142,9 +1029,8 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
                   {[
-                    { l: "Rating", v: "4.9★" },
                     { l: "Students", v: "320+" },
                     { l: "Classes", v: "48" },
                   ].map((s, i) => (

@@ -6,6 +6,8 @@ import Sidebar from '@/components/dashboard/Sidebar';
 import { getMyEnrollments, cancelEnrollment } from '@/services/enrollmentService';
 import { useCurrentUser, getInitial, getDisplayName } from '@/hooks/useCurrentUser';
 import { usePalette } from '@/hooks/usePalette';
+import { useEnrollmentStatusSocket } from '@/hooks/useEnrollmentStatusSocket';
+import { Search, LayoutGrid, List } from 'lucide-react';
 
 type MyClassStatus = 'active' | 'requested' | 'approved';
 type MyClassMode = 'online' | 'offline' | 'both';
@@ -19,7 +21,6 @@ type MyClass = {
   location: string;
   mode: MyClassMode;
   fee: number;
-  rating: number;
   status: MyClassStatus;
   sessionsAttended: number;
   totalSessions: number;
@@ -27,14 +28,14 @@ type MyClass = {
   image: string;
 };
 
-function MyClassCard({ cls, view, onCancel }: { cls: MyClass; view: 'grid' | 'list'; onCancel?: () => void }) {
+function MyClassCard({ cls, view, onCancel, onView }: { cls: MyClass; view: 'grid' | 'list'; onCancel?: () => void; onView?: () => void }) {
   const palette = usePalette();
-  const progress = Math.min(100, Math.round((cls.sessionsAttended / Math.max(1, cls.totalSessions)) * 100));
   const statusColor = cls.status === 'active' ? '#10B981' : cls.status === 'approved' ? '#3B82F6' : '#F59E0B';
   const thumbnail = cls.image || 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=400&q=80';
 
   return (
     <div
+      onClick={onView}
       style={{
         display: 'flex',
         flexDirection: view === 'grid' ? 'column' : 'row',
@@ -44,7 +45,11 @@ function MyClassCard({ cls, view, onCancel }: { cls: MyClass; view: 'grid' | 'li
         borderRadius: 16,
         padding: 14,
         boxShadow: palette.shadow,
+        cursor: onView ? 'pointer' : 'default',
+        transition: 'transform 0.2s, box-shadow 0.2s',
       }}
+      onMouseEnter={e => { if (onView) e.currentTarget.style.transform = 'translateY(-3px)'; }}
+      onMouseLeave={e => { if (onView) e.currentTarget.style.transform = 'none'; }}
     >
       <img
         src={thumbnail}
@@ -64,11 +69,96 @@ function MyClassCard({ cls, view, onCancel }: { cls: MyClass; view: 'grid' | 'li
         </div>
         <p style={{ fontSize: 12, color: palette.textSecondary, marginBottom: 6 }}>{cls.subject} • {cls.tutor}</p>
         <p style={{ fontSize: 12, color: palette.textMuted, marginBottom: 8 }}>{cls.location} • {cls.mode} • Rs. {cls.fee}</p>
-        <p style={{ fontSize: 12, color: palette.textSecondary, marginBottom: 8 }}>Next: {cls.nextSession}</p>
-        <div style={{ width: '100%', height: 7, borderRadius: 999, background: palette.surfaceAlt, overflow: 'hidden', marginBottom: 6 }}>
-          <div style={{ width: `${progress}%`, height: '100%', background: '#10B981' }} />
+        <p style={{ fontSize: 12, color: palette.textSecondary }}>Next: {cls.nextSession}</p>
+      </div>
+    </div>
+  );
+}
+
+// PUT /enrollments/:id (updateEnrollmentDetails) now exists on the backend for
+// editing a still-pending enrollment's details/schedule — separate from PATCH
+// /enrollments/:id, which is the status-transition endpoint.
+const ENROLLMENT_EDIT_ENABLED = true;
+
+function EnrollmentDetailsModal({ enrollment, onClose, onDelete }: { enrollment: any; onClose: () => void; onDelete: (enrollmentId: number) => void }) {
+  const palette = usePalette();
+  const mode = enrollment.preferred_mode || enrollment.mode;
+
+  const personalRows = [
+    { l: 'Full Name', v: enrollment.full_name },
+    { l: 'Email', v: enrollment.email },
+    { l: 'Phone', v: enrollment.phone },
+    { l: 'School', v: enrollment.school },
+    { l: 'Grade', v: enrollment.grade },
+    { l: 'Message', v: enrollment.message },
+  ].filter(row => row.v);
+
+  const scheduleRows = [
+    { l: 'Day', v: enrollment.selected_day },
+    { l: 'Time', v: enrollment.selected_time ? `🕐 ${enrollment.selected_time}` : undefined },
+    { l: 'Mode', v: mode ? mode.charAt(0).toUpperCase() + mode.slice(1) : undefined },
+    { l: 'Location', v: mode === 'online' ? 'Online (video call)' : enrollment.location },
+    { l: 'Fee', v: enrollment.fee ? `LKR ${Number(enrollment.fee).toLocaleString()}/month` : undefined },
+  ].filter(row => row.v);
+
+  return (
+    <div
+      onClick={onClose}
+      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        style={{ background: palette.surface, borderRadius: 20, padding: '28px 30px', maxWidth: 460, width: '100%', maxHeight: '85vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 18, gap: 12 }}>
+          <div>
+            <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 19, fontWeight: 700, color: palette.textPrimary, lineHeight: 1.3 }}>{enrollment.title}</h2>
+            <p style={{ fontSize: 12, color: palette.textMuted, marginTop: 4 }}>Your enrollment submission</p>
+          </div>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: palette.textMuted, fontSize: 20, lineHeight: 1, padding: 4, flexShrink: 0 }}>✕</button>
         </div>
-        <p style={{ fontSize: 11, color: palette.textSecondary }}>{cls.sessionsAttended}/{cls.totalSessions} sessions • ⭐ {cls.rating.toFixed(1)}</p>
+
+        {personalRows.length > 0 && (
+          <div style={{ background: palette.surfaceAlt, borderRadius: 14, padding: '16px 18px', marginBottom: 14 }}>
+            <p style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: palette.textMuted, marginBottom: 10 }}>Personal Details</p>
+            {personalRows.map(row => (
+              <div key={row.l} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: `1px solid ${palette.border}` }}>
+                <span style={{ fontSize: 13, color: palette.textSecondary, width: 110, flexShrink: 0 }}>{row.l}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: palette.textPrimary, flex: 1 }}>{row.v}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {scheduleRows.length > 0 && (
+          <div style={{ background: '#F0FDF4', borderRadius: 14, padding: '16px 18px', border: '1px solid #A7F3D0' }}>
+            <p style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#059669', marginBottom: 10 }}>Selected Schedule</p>
+            {scheduleRows.map(row => (
+              <div key={row.l} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid rgba(16,185,129,0.1)' }}>
+                <span style={{ fontSize: 13, color: '#065F46', width: 110, flexShrink: 0 }}>{row.l}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#065F46', flex: 1 }}>{row.v}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {enrollment.status === 'requested' && (
+          <div style={{ marginTop: 18, display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button
+              onClick={() => onDelete(enrollment.id)}
+              style={{ background: '#FEF2F2', color: '#DC2626', border: '1.5px solid #FECACA', borderRadius: 10, padding: '10px 24px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}
+            >
+              Delete Request
+            </button>
+            {ENROLLMENT_EDIT_ENABLED && (
+              <Link href={`/classes/${enrollment.class_id}/enroll?enrollmentId=${enrollment.id}`}>
+                <button style={{ background: '#10B981', color: 'white', border: 'none', borderRadius: 10, padding: '10px 24px', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>
+                  Edit Enrollment
+                </button>
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -88,6 +178,7 @@ export default function StudentDashboard() {
   const [view,        setView]        = useState<'grid'|'list'>('grid');
   const [statusFilter, setStatus]     = useState<string>('all');
   const [searchQuery,  setSearch]     = useState('');
+  const [selectedEnrollment, setSelectedEnrollment] = useState<any | null>(null);
 
   // Fetch enrollments
   useEffect(() => {
@@ -112,6 +203,12 @@ export default function StudentDashboard() {
     fetchEnrollments();
   }, []);
 
+  // Live-update a class's status the moment a tutor approves/rejects it —
+  // no reload needed. Backend pushes this from updateEnrollmentStatus.
+  useEnrollmentStatusSocket((update) => {
+    setClasses(prev => prev.map(c => c.id === update.id ? { ...c, status: update.status } : c));
+  });
+
   const handleCancel = async (enrollmentId: number) => {
     if (!confirm('Are you sure you want to cancel this enrollment?')) return;
     try {
@@ -124,16 +221,35 @@ export default function StudentDashboard() {
     }
   };
 
+  // Delete a still-pending request outright — unlike handleCancel above, the
+  // backend hard-deletes the row (DELETE /api/enrollments/:id), so it's
+  // removed from the list rather than flipped to a 'cancelled' status.
+  const handleDeleteRequest = async (enrollmentId: number) => {
+    if (!confirm('Delete this enrollment request? This cannot be undone.')) return;
+    try {
+      await cancelEnrollment(enrollmentId);
+      setClasses(prev => prev.filter(c => c.id !== enrollmentId));
+      setSelectedEnrollment(null);
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to delete enrollment request.');
+    }
+  };
+
   // These now calculated from real backend data
   const activeClasses  = classes.filter(c => c.status === 'active');
   const pendingClasses  = classes.filter(c => c.status === 'requested');
 
-  // Filter by search query on the frontend (status filter is done by backend)
+  const approvedClasses = classes.filter(c => c.status === 'approved');
+
+  // Filter by both the selected status tab and the search query, all client-side
+  // against the full enrollment list already fetched above.
   const filtered = classes.filter(c => {
     const title = c.title?.toLowerCase() || '';
     const tutor = c.tutor_name?.toLowerCase() || '';
     const q     = searchQuery.toLowerCase();
-    return !q || title.includes(q) || tutor.includes(q);
+    const matchesSearch = !q || title.includes(q) || tutor.includes(q);
+    const matchesStatus = statusFilter === 'all' || c.status === statusFilter;
+    return matchesSearch && matchesStatus;
   });
 
   return (
@@ -192,17 +308,6 @@ export default function StudentDashboard() {
 
           {/* Right side */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            {/* Notification bell — no unread badge shown: there's no real
-                notification backend yet (src/services/notification.ts is a
-                stub), so this used to show a fake "3" regardless of reality. */}
-            <div style={{ position: 'relative', cursor: 'pointer' }}>
-              <div style={{ width: 38, height: 38, borderRadius: 11, background: palette.surfaceAlt, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={palette.textMuted} strokeWidth="2">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                </svg>
-              </div>
-            </div>
-
             {/* Avatar */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
               <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'linear-gradient(135deg,#10B981,#059669)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: 16 }}>{getInitial(user)}</div>
@@ -285,7 +390,7 @@ export default function StudentDashboard() {
                   </div>
                 </div>
                 <div style={{ background:'rgba(255,255,255,0.15)', borderRadius:10, padding:'10px 18px', color:'white', fontSize:13, fontWeight:700, flexShrink:0, border:'1px solid rgba(255,255,255,0.2)' }}>
-                  Get Recommended Tutors →
+                  Get Recommended Tutors 
                 </div>
               </div>
             </Link>
@@ -302,9 +407,8 @@ export default function StudentDashboard() {
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     {[
                       { key: 'all',       label: `All (${classes.length})` },
-                      { key: 'active',    label: `Active (${activeClasses.length})` },
                       { key: 'requested', label: `Pending (${pendingClasses.length})` },
-                      { key: 'approved',  label: 'Approved' },
+                      { key: 'approved',  label: `Approved (${approvedClasses.length})` },
                     ].map(tab => (
                       <button key={tab.key} className="filter-tab" onClick={() => setStatus(tab.key)}
                         style={{
@@ -321,9 +425,7 @@ export default function StudentDashboard() {
                   {/* Search + view toggle */}
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: palette.surface, border: `1.5px solid ${palette.border}`, borderRadius: 11, padding: '8px 14px' }}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={palette.textMuted} strokeWidth="2">
-                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                      </svg>
+                      <Search size={14} color={palette.textMuted} strokeWidth={2} />
                       <input
                         type="text" placeholder="Search classes..."
                         value={searchQuery} onChange={e => setSearch(e.target.value)}
@@ -340,8 +442,8 @@ export default function StudentDashboard() {
                           transition: 'all 0.2s', display: 'flex', alignItems: 'center',
                         }}>
                           {v === 'grid'
-                            ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-                            : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                            ? <LayoutGrid size={15} strokeWidth={2} />
+                            : <List size={15} strokeWidth={2} />
                           }
                         </button>
                       ))}
@@ -377,7 +479,6 @@ export default function StudentDashboard() {
                           location:         enrollment.location,
                           mode:             enrollment.preferred_mode || enrollment.mode,
                           fee:              Number(enrollment.fee),
-                          rating:           Number(enrollment.average_rating) || 0,
                           status:           enrollment.status,
                           sessionsAttended: enrollment.sessions_attended || 0,
                           totalSessions:    enrollment.max_students || 20,
@@ -392,6 +493,7 @@ export default function StudentDashboard() {
                         }}
                         view={view}
                         onCancel={() => handleCancel(enrollment.id)}
+                        onView={() => setSelectedEnrollment(enrollment)}
                       />
                     ))
                   ) : (
@@ -419,6 +521,10 @@ export default function StudentDashboard() {
           </div>
         </div>
       </div>
+
+      {selectedEnrollment && (
+        <EnrollmentDetailsModal enrollment={selectedEnrollment} onClose={() => setSelectedEnrollment(null)} onDelete={handleDeleteRequest} />
+      )}
     </>
   );
 }

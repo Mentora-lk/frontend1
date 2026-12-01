@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import TutorDashboardLayout from '@/components/dashboard/TutorDashboardLayout';
 import { usePalette } from '@/hooks/usePalette';
+import { Check, Camera, Pencil } from 'lucide-react';
 
 interface TutorProfile {
   name: string;
@@ -19,12 +20,11 @@ interface TutorProfile {
 interface TeachingStats {
   classesCount: number;
   activeClassesCount: number;
-  avgRating: number;
   totalStudents: number;
   pendingRequests: number;
 }
 
-const EMPTY_STATS: TeachingStats = { classesCount: 0, activeClassesCount: 0, avgRating: 0, totalStudents: 0, pendingRequests: 0 };
+const EMPTY_STATS: TeachingStats = { classesCount: 0, activeClassesCount: 0, totalStudents: 0, pendingRequests: 0 };
 
 export default function TutorProfilePage() {
   const palette = usePalette();
@@ -179,9 +179,7 @@ export default function TutorProfilePage() {
           gap: 8, 
           animation: 'slideDown 0.3s ease' 
         }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
-            <polyline points="20 6 9 17 4 12"/>
-          </svg>
+          <Check size={16} color="white" strokeWidth={2.5} />
           Profile saved successfully!
         </div>
       )}
@@ -196,10 +194,7 @@ export default function TutorProfilePage() {
               </div>
               {editing && (
                 <div style={{ position: 'absolute', bottom: 0, right: 0, width: 28, height: 28, borderRadius: '50%', background: '#111827', border: '2px solid white', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
-                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-                    <circle cx="12" cy="13" r="4"/>
-                  </svg>
+                  <Camera size={13} color="white" strokeWidth={2} />
                 </div>
               )}
             </div>
@@ -210,7 +205,6 @@ export default function TutorProfilePage() {
             {[
               { l: 'Classes Posted', v: String(stats.classesCount) },
               { l: 'Total Students', v: String(stats.totalStudents) },
-              { l: 'Avg Rating', v: stats.avgRating > 0 ? `${stats.avgRating.toFixed(1)}★` : '—' },
             ].map((s, i) => (
               <div key={i} style={{ padding: '10px 0', borderTop: `1px solid ${palette.border}`, textAlign: 'center' }}>
                 <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 20, fontWeight: 900, color: '#10B981' }}>{s.v}</div>
@@ -224,7 +218,6 @@ export default function TutorProfilePage() {
               const experienceYears = parseInt(form.experience || '', 10) || 0;
               const badges: string[] = [];
               if (verified) badges.push('✅ Verified');
-              if (stats.avgRating >= 4.5) badges.push('⭐ Top Rated');
               if (experienceYears >= 5) badges.push(`🏆 ${experienceYears}+ Years`);
               return badges.length > 0 ? (
                 <div style={{ marginTop: 16, paddingTop: 16, borderTop: `1px solid ${palette.border}` }}>
@@ -252,10 +245,7 @@ export default function TutorProfilePage() {
                   onMouseEnter={e => { e.currentTarget.style.borderColor = '#10B981'; e.currentTarget.style.color = '#10B981'; }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = palette.border; e.currentTarget.style.color = palette.textSecondary; }}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                  </svg>
+                  <Pencil size={14} strokeWidth={2} />
                   Edit Profile
                 </button>
               ) : (

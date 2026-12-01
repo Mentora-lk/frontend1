@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { X, ChevronRight, ChevronLeft, Search, SlidersHorizontal, LayoutGrid, List } from 'lucide-react';
 import Navbar from '@/components/navbar/Navbar';
 import { searchCourses } from '@/services/classService';
 import { usePalette } from '@/hooks/usePalette';
@@ -10,10 +11,8 @@ import { usePalette } from '@/hooks/usePalette';
 const SUBJECTS  = ['All','Mathematics','Physics','Chemistry','ICT','Music','Business','English'];
 const LOCATIONS = ['All Locations','Moratuwa','Colombo','Kandy','Piliyandala','Matale','Online'];
 const SORT_OPTIONS = [
-  { value:'rating',   label:'Top Rated' },
-  { value:'fee_asc',  label:'Price: Low to High' },   //!An array of objects:value → used internally:label → shown to user
+  { value:'fee_asc',  label:'Price: Low to High' },   //!An array of objects:value  used internally:label  shown to user
   { value:'fee_desc', label:'Price: High to Low' },
-  { value:'reviews',  label:'Most Reviewed' },
 ];
 type Course = {         //!TypeScript type declaration:creating a blueprint of course object
   id: string;
@@ -37,19 +36,6 @@ const SUBJECT_COLORS: Record<string,string> = {
   ICT:'#F59E0B', Music:'#EC4899', Business:'#F97316', English:'#06B6D4',
 };
 const MODE_COLOR: Record<string,string> = { online:'#10B981', offline:'#3B82F6', both:'#F59E0B' };
-
-// ── Stars ─────────────────────────────────────────────────────────────────────
-function Stars({ rating }: { rating: number }) {           //!rating(not yet implemented)
-  return (
-    <span style={{ display:'inline-flex', gap:1 }}>
-      {[1,2,3,4,5].map(s=>(
-        <svg key={s} width="12" height="12" viewBox="0 0 24 24" fill={s<=Math.round(rating)?'#F59E0B':'none'} stroke="#F59E0B" strokeWidth="1.5">
-          <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/>
-        </svg>
-      ))}
-    </span>
-  );
-}
 
 // ── Course Card ───────────────────────────────────────────────────────────────
 //!grid view and list view of class cards
@@ -75,15 +61,9 @@ function CourseCard({ course, view }: { course: Course; view: 'grid'|'list' }) {
             <div>
               <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:6 }}>
                 <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:16, fontWeight:700, color:palette.textPrimary, lineHeight:1.35, maxWidth:'70%' }}>{course.title}</h3>
-                {course.badge && <span style={{ fontSize:11, fontWeight:700, padding:'3px 10px', borderRadius:99, background:'linear-gradient(135deg,#F59E0B,#EF4444)', color:'white', flexShrink:0 }}>{course.badge}</span>}
               </div>
               <p style={{ fontSize:13, color:'#10B981', fontWeight:600, marginBottom:4 }}>By {course.tutor_name || "Tutor"}</p>
               <p style={{ fontSize:12, color:palette.textMuted, marginBottom:8 }}>{course.desc}</p>
-              <div style={{ display:'flex', alignItems:'center', gap:4 }}>
-                <Stars rating={course.average_rating || course.rating || 0}/>
-                <span style={{ fontSize:12, fontWeight:700, color:'#F59E0B' }}>{course.average_rating || course.rating}</span>
-                <span style={{ fontSize:11, color:palette.textMuted }}>({course.review_count || course.reviews || 0})</span>
-              </div>
             </div>
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:8 }}>
               <div style={{ display:'flex', gap:10 }}>
@@ -92,7 +72,7 @@ function CourseCard({ course, view }: { course: Course; view: 'grid'|'list' }) {
               </div>
               <div style={{ display:'flex', alignItems:'center', gap:12 }}>
                 <span style={{ fontSize:15, fontWeight:800, color:'#059669' }}>LKR {course.fee.toLocaleString()}<span style={{ fontSize:11, fontWeight:400, color:palette.textMuted }}>/mo</span></span>
-                <span style={{ fontSize:13, fontWeight:600, color:'#10B981', border:'1px solid #10B981', borderRadius:8, padding:'5px 14px' }}>View →</span>
+                <span style={{ fontSize:13, fontWeight:600, color:'#10B981', border:'1px solid #10B981', borderRadius:8, padding:'5px 14px' }}>View </span>
               </div>
             </div>
           </div>
@@ -110,7 +90,6 @@ function CourseCard({ course, view }: { course: Course; view: 'grid'|'list' }) {
           <img src={thumbnail} alt={course.title} style={{ width:'100%', height:'100%', objectFit:'cover', transition:'transform 0.5s', transform:hov?'scale(1.08)':'scale(1)' }}/>
           <div style={{ position:'absolute', inset:0, background:'linear-gradient(to top,rgba(0,0,0,0.5) 0%,transparent 55%)' }}/>
           <div style={{ position:'absolute', top:12, left:12, background:sc, borderRadius:7, padding:'4px 10px', fontSize:11, fontWeight:700, color:'white' }}>{course.subject}</div>
-          {course.badge && <div style={{ position:'absolute', top:12, right:12, background:'linear-gradient(135deg,#F59E0B,#EF4444)', borderRadius:7, padding:'4px 10px', fontSize:11, fontWeight:700, color:'white' }}>{course.badge}</div>}
           <div style={{ position:'absolute', bottom:10, left:12, right:12, display:'flex', justifyContent:'space-between', alignItems:'center' }}>
             <span style={{ fontSize:11, color:'rgba(255,255,255,0.8)' }}>📍 {course.location}</span>
             <span style={{ fontSize:11, fontWeight:700, color:MODE_COLOR[course.mode], background:'rgba(0,0,0,0.55)', padding:'2px 7px', borderRadius:5, textTransform:'uppercase', letterSpacing:'0.06em' }}>{course.mode}</span>
@@ -119,14 +98,9 @@ function CourseCard({ course, view }: { course: Course; view: 'grid'|'list' }) {
         <div style={{ padding:'15px 17px 17px' }}>
           <h3 style={{ fontFamily:"'Playfair Display',serif", fontWeight:700, fontSize:15, color:palette.textPrimary, lineHeight:1.4, marginBottom:5, display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden' }}>{course.title}</h3>
           <p style={{ fontSize:12, color:palette.textMuted, marginBottom:7 }}>By <span style={{ fontWeight:600, color:'#10B981' }}>{course.tutor_name || "Tutor"}</span></p>
-          <div style={{ display:'flex', alignItems:'center', gap:4, marginBottom:10 }}>
-            <Stars rating={course.average_rating || course.rating || 0}/>
-            <span style={{ fontSize:12, fontWeight:700, color:'#F59E0B' }}>{course.average_rating || course.rating}</span>
-            <span style={{ fontSize:11, color:palette.textMuted }}>({course.review_count || course.reviews || 0})</span>
-          </div>
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', paddingTop:10, borderTop:`1px solid ${palette.border}` }}>
+          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:10, paddingTop:10, borderTop:`1px solid ${palette.border}` }}>
             <span style={{ fontSize:14, fontWeight:800, color:'#059669' }}>LKR {course.fee.toLocaleString()}<span style={{ fontSize:10, fontWeight:400, color:palette.textMuted }}>/mo</span></span>
-            <span style={{ fontSize:12, fontWeight:600, color:'#10B981' }}>View →</span>
+            <span style={{ fontSize:12, fontWeight:600, color:'#10B981' }}>View </span>
           </div>
         </div>
       </div>
@@ -141,7 +115,7 @@ function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }
     <div style={{ display:'inline-flex', alignItems:'center', gap:6, background:'#ECFDF5', border:'1px solid #A7F3D0', borderRadius:99, padding:'5px 12px', fontSize:12, fontWeight:600, color:'#059669' }}>
       {label}
       <button onClick={onRemove} style={{ background:'none', border:'none', cursor:'pointer', color:'#059669', display:'flex', padding:0 }}>
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <X size={13} strokeWidth={2.5} />
       </button>
     </div>
   );
@@ -156,9 +130,8 @@ export default function ClassSearchPage() {
   const [subject,   setSubject]   = useState('All');
   const [mode,      setMode]      = useState('All');
   const [location,  setLocation]  = useState('All Locations');
-  const [minRating, setMinRating] = useState(0);
   const [maxFee,    setMaxFee]    = useState(6000);
-  const [sortBy,    setSortBy]    = useState('rating');
+  const [sortBy,    setSortBy]    = useState('fee_asc');
   const [view,      setView]      = useState<'grid'|'list'>('grid');
   const [page,      setPage]      = useState(1);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -181,7 +154,6 @@ useEffect(() => {
         subject:   subject   !== 'All'           ? subject   : undefined,        
         mode:      mode      !== 'All'           ? mode      : undefined,    
         location:  location  !== 'All Locations' ? location  : undefined,
-        minRating: minRating > 0                 ? minRating : undefined,
         maxFee:    maxFee    < 6000              ? maxFee    : undefined,
         sortBy,
         page,
@@ -199,7 +171,7 @@ useEffect(() => {
   };
 
   fetchCourses();
-}, [query, subject, mode, location, minRating, maxFee, sortBy, page]);
+}, [query, subject, mode, location, maxFee, sortBy, page]);
 
   useEffect(() => {
     const handleScroll = () => setScrollY(window.scrollY);
@@ -207,8 +179,8 @@ useEffect(() => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const clearAll   = () => { setQuery(''); setSubject('All'); setMode('All'); setLocation('All Locations'); setMinRating(0); setMaxFee(6000); }; //!resets filters back to default values
-  const activeCount = [subject!=='All', mode!=='All', location!=='All Locations', minRating>0, maxFee<6000].filter(Boolean).length;              //!counts how many filters are currently active.
+  const clearAll   = () => { setQuery(''); setSubject('All'); setMode('All'); setLocation('All Locations'); setMaxFee(6000); }; //!resets filters back to default values
+  const activeCount = [subject!=='All', mode!=='All', location!=='All Locations', maxFee<6000].filter(Boolean).length;              //!counts how many filters are currently active.
   const scrollTop  = () => topRef.current?.scrollIntoView({ behavior:'smooth' });
 
   return (
@@ -249,7 +221,7 @@ useEffect(() => {
           <div style={{ maxWidth:1380, margin:'0 auto', position:'relative', zIndex:1 }}>
             <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:16 }}>
               <Link href="/"><span style={{ fontSize:12, color:'rgba(255,255,255,0.5)' }}>Home</span></Link>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="2"><path d="M9 18l6-6-6-6"/></svg>
+              <ChevronRight size={12} color="rgba(255,255,255,0.35)" strokeWidth={2} />
               <span style={{ fontSize:12, color:'#34D399', fontWeight:600 }}>Browse Courses</span>
             </div>
             <h1 style={{ fontFamily:"'Playfair Display',serif", fontSize:'clamp(28px,4vw,50px)', fontWeight:900, color:'white', marginBottom:8, lineHeight:1.1 }}>Browse All Classes</h1>
@@ -258,11 +230,11 @@ useEffect(() => {
             {/* Search */}
             <div style={{ display:'flex', background:palette.surface, borderRadius:14, overflow:'hidden', boxShadow:'0 4px 24px rgba(0,0,0,0.12)', maxWidth:680, border:'2px solid transparent' }}>
               <div style={{ flex:1, display:'flex', alignItems:'center', padding:'0 16px', gap:10 }}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <Search size={17} color="#9CA3AF" strokeWidth={2} />
                 <input type="text" placeholder="Search by subject, tutor name, or keyword..." value={query} onChange={e=>setQuery(e.target.value)}
                   style={{ flex:1, border:'none', background:'transparent', padding:'15px 0', fontSize:14, color:'#111', fontFamily:"'DM Sans',sans-serif" }}/>
                 {query && <button onClick={()=>setQuery('')} style={{ background:'none', border:'none', cursor:'pointer', color:palette.textMuted, display:'flex' }}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  <X size={16} strokeWidth={2} />
                 </button>}
               </div>
               <button style={{ background:'linear-gradient(135deg,#10B981,#059669)', color:'white', border:'none', padding:'0 26px', fontSize:14, fontWeight:600, cursor:'pointer', fontFamily:"'DM Sans',sans-serif" }}>Search</button>
@@ -293,7 +265,7 @@ useEffect(() => {
             <div className="filter-card">
               <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:22, paddingBottom:16, borderBottom:`1px solid ${palette.border}` }}>
                 <div style={{ width:30, height:30, borderRadius:9, background:'linear-gradient(135deg,#d1fae5,#a7f3d0)', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+                  <SlidersHorizontal size={14} color="#059669" strokeWidth={2} />
                 </div>
                 <h3 style={{ fontFamily:"'Playfair Display',serif", fontWeight:700, fontSize:16 }}>Filters</h3>
                 {activeCount>0 && <span style={{ marginLeft:'auto', fontSize:11, fontWeight:700, background:'#10B981', color:'white', borderRadius:99, padding:'2px 8px' }}>{activeCount}</span>}
@@ -335,17 +307,6 @@ useEffect(() => {
                 </div>
               </div>
 
-              {/* Rating */}
-              <div style={{ marginBottom:22 }}>
-                <label className="filter-label">Min Rating</label>
-                {[{v:0,l:'Any'},{v:4.5,l:'4.5+ ★'},{v:4.0,l:'4.0+ ★'}].map(r=>(
-                  <label key={r.v} style={{ display:'flex', alignItems:'center', gap:8, marginBottom:8, cursor:'pointer', fontSize:13, color:palette.textSecondary }}>
-                    <input type="radio" name="rating" checked={minRating===r.v} onChange={()=>setMinRating(r.v)} style={{ accentColor:'#10B981' }}/>
-                    {r.l}
-                  </label>
-                ))}
-              </div>
-
               <button onClick={clearAll} style={{ width:'100%', padding:'9px', borderRadius:10, border:`1.5px solid ${palette.border}`, background:palette.surface, color:palette.textSecondary, fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:"'DM Sans',sans-serif", transition:'all 0.2s' }}
                 onMouseEnter={e=>{(e.currentTarget.style.background='#FEF2F2');(e.currentTarget.style.borderColor='#FCA5A5');(e.currentTarget.style.color='#EF4444');}}
                 onMouseLeave={e=>{(e.currentTarget.style.background='white');(e.currentTarget.style.borderColor='#E5E7EB');(e.currentTarget.style.color='#6B7280');}}>
@@ -370,8 +331,8 @@ useEffect(() => {
                   {(['grid','list'] as const).map(v=>(
                     <button key={v} onClick={()=>setView(v)} style={{ width:36, height:34, border:'none', cursor:'pointer', background:view===v?'#10B981':'white', color:view===v?'white':'#9CA3AF', display:'flex', alignItems:'center', justifyContent:'center', transition:'all 0.2s' }}>
                       {v==='grid'
-                        ?<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-                        :<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                        ?<LayoutGrid size={14} strokeWidth={2} />
+                        :<List size={14} strokeWidth={2} />
                       }
                     </button>
                   ))}
@@ -385,7 +346,6 @@ useEffect(() => {
                 {subject!=='All'             && <FilterChip label={`Subject: ${subject}`}                onRemove={()=>setSubject('All')}/>}
                 {mode!=='All'               && <FilterChip label={`Mode: ${mode}`}                      onRemove={()=>setMode('All')}/>}
                 {location!=='All Locations' && <FilterChip label={`📍 ${location}`}                    onRemove={()=>setLocation('All Locations')}/>}
-                {minRating>0                && <FilterChip label={`${minRating}★ & above`}              onRemove={()=>setMinRating(0)}/>}
                 {maxFee<6000                && <FilterChip label={`Max LKR ${maxFee.toLocaleString()}`} onRemove={()=>setMaxFee(6000)}/>}
               </div>
             )}
@@ -417,13 +377,13 @@ useEffect(() => {
                 {totalPages>1 && (
                   <div style={{ display:'flex', justifyContent:'center', alignItems:'center', gap:6, marginTop:40 }}>
                     <button className="pg-btn" onClick={()=>{setPage(p=>p-1);scrollTop();}} disabled={page===1}>
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6"/></svg>
+                      <ChevronLeft size={13} strokeWidth={2} />
                     </button>
                     {Array.from({length:totalPages},(_,i)=>i+1).map(p=>(
                       <button key={p} className={`pg-btn${page===p?' active':''}`} onClick={()=>{setPage(p);scrollTop();}}>{p}</button>
                     ))}
                     <button className="pg-btn" onClick={()=>{setPage(p=>p+1);scrollTop();}} disabled={page===totalPages}>
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6"/></svg>
+                      <ChevronRight size={13} strokeWidth={2} />
                     </button>
                   </div>
                 )}

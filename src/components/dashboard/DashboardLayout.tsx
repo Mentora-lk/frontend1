@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Bell } from 'lucide-react';
 import Sidebar from './Sidebar';
 import ClientOnly from '@/components/ClientOnly';
 import { useCurrentUser, getInitial, getDisplayName } from '@/hooks/useCurrentUser';
@@ -52,14 +53,16 @@ export default function DashboardLayout({ children, title, subtitle }: {
                 so this used to show a fake "3" regardless of reality. */}
             <div style={{ position: 'relative', cursor: 'pointer' }}>
               <div style={{ width: 38, height: 38, borderRadius: 11, background: isDark ? '#1F2A25' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={isDark ? '#9CA9A2' : '#6B7280'} strokeWidth="2">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                </svg>
+                <Bell size={18} color={isDark ? '#9CA9A2' : '#6B7280'}/>
               </div>
             </div>
             {/* Avatar */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-              <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'linear-gradient(135deg,#10B981,#059669)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: 16 }}>{getInitial(user)}</div>
+              {user?.avatarUrl ? (
+                <img src={user.avatarUrl} alt={displayName} style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover' }}/>
+              ) : (
+                <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'linear-gradient(135deg,#10B981,#059669)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: 16 }}>{getInitial(user)}</div>
+              )}
               <div>
                 <p style={{ fontSize: 13, fontWeight: 700, color: isDark ? '#F3F4F6' : '#111827', lineHeight: 1.2 }}>{displayName}</p>
                 <p style={{ fontSize: 11, color: isDark ? '#8B968F' : '#9CA3AF' }}>{roleLabel}</p>
