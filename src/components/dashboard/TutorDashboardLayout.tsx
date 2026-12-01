@@ -2,11 +2,16 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Bell } from 'lucide-react';
 import TutorSidebar from './TutorSidebar';
+import NotificationBell from './NotificationBell';
 import ClientOnly from '@/components/ClientOnly';
 import { tutorService } from '@/services/tutorService';
 import { useTheme } from '@/hooks/useTheme';
+import { useSocket } from '@/contexts/SocketContext';
+// SocketProvider/NotificationsProvider live at the route layout level
+// (src/app/dashboard/tutor/layout.tsx) — a true ancestor of this
+// component's own callers (page.tsx files), unlike this component itself,
+// which pages render as a child.
 
 export default function TutorDashboardLayout({ children, title, subtitle }: {
   children: React.ReactNode;
@@ -15,8 +20,19 @@ export default function TutorDashboardLayout({ children, title, subtitle }: {
 }) {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
+  const socket = useSocket();
   const [profile, setProfile] = useState<any>(null);
   const [pendingCount, setPendingCount] = useState(0);
+
+  // Real pending-request count, shared by the sidebar "Requests" badge and the
+  // notification bell below — replaces the hardcoded fake counts that used to
+  // be shown here regardless of actual data.
+  const fetchPendingCount = () => {
+    tutorService
+      .getRequests()
+      .then((requests) => setPendingCount((requests || []).filter((r: any) => r.status === 'pending').length))
+      .catch((err) => console.error("Failed to fetch pending request count", err));
+  };
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -28,20 +44,21 @@ export default function TutorDashboardLayout({ children, title, subtitle }: {
       }
     };
     fetchProfile();
-
-    // Real pending-request count, shared by the sidebar "Requests" badge and the
-    // notification bell below — replaces the hardcoded fake counts that used to
-    // be shown here regardless of actual data.
-    const fetchPendingCount = async () => {
-      try {
-        const requests = await tutorService.getRequests();
-        setPendingCount((requests || []).filter((r: any) => r.status === 'pending').length);
-      } catch (err) {
-        console.error("Failed to fetch pending request count", err);
-      }
-    };
     fetchPendingCount();
   }, []);
+
+  // A new or cancelled enrollment request only reaches this badge via these
+  // events — a coarse resync (refetch) rather than trying to track locally
+  // whether the affected enrollment was actually pending.
+  useEffect(() => {
+    if (!socket) return;
+    socket.on('enrollment_cancelled', fetchPendingCount);
+    socket.on('new_enrollment_request', fetchPendingCount);
+    return () => {
+      socket.off('enrollment_cancelled', fetchPendingCount);
+      socket.off('new_enrollment_request', fetchPendingCount);
+    };
+  }, [socket]);
 
   const displayName = profile?.name || 'Tutor';
   const displayInitial = displayName.charAt(0).toUpperCase();
@@ -78,15 +95,7 @@ export default function TutorDashboardLayout({ children, title, subtitle }: {
             </span>
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            {/* Notification bell */}
-            <div style={{ position: 'relative', cursor: 'pointer' }}>
-              <div style={{ width: 38, height: 38, borderRadius: 11, background: isDark ? '#1F2A25' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Bell size={18} color={isDark ? '#9CA9A2' : '#6B7280'}/>
-              </div>
-              {pendingCount > 0 && (
-                <span style={{ position: 'absolute', top: -3, right: -3, width: 16, height: 16, borderRadius: '50%', background: '#EF4444', fontSize: 9, fontWeight: 700, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{pendingCount}</span>
-              )}
-            </div>
+            <NotificationBell role="tutor" />
             {/* Avatar */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
               <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'linear-gradient(135deg,#10B981,#059669)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: 16 }}>{displayInitial}</div>

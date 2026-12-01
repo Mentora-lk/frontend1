@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Sidebar from '@/components/dashboard/Sidebar';
+import NotificationBell from '@/components/dashboard/NotificationBell';
 import { getMyEnrollments, cancelEnrollment } from '@/services/enrollmentService';
 import { useCurrentUser, getInitial, getDisplayName } from '@/hooks/useCurrentUser';
 import { usePalette } from '@/hooks/usePalette';
@@ -308,6 +309,8 @@ export default function StudentDashboard() {
 
           {/* Right side */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <NotificationBell role="student" />
+
             {/* Avatar */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
               <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'linear-gradient(135deg,#10B981,#059669)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: 16 }}>{getInitial(user)}</div>

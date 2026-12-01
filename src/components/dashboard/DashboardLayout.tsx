@@ -1,11 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { Bell } from 'lucide-react';
 import Sidebar from './Sidebar';
+import NotificationBell from './NotificationBell';
 import ClientOnly from '@/components/ClientOnly';
 import { useCurrentUser, getInitial, getDisplayName } from '@/hooks/useCurrentUser';
 import { useTheme } from '@/hooks/useTheme';
+// SocketProvider/NotificationsProvider live at the route layout level
+// (src/app/dashboard/student/layout.tsx) — a true ancestor of this
+// component's own callers (page.tsx files), unlike this component itself,
+// which pages render as a child.
 
 export default function DashboardLayout({ children, title, subtitle }: {
   children: React.ReactNode;
@@ -48,14 +52,7 @@ export default function DashboardLayout({ children, title, subtitle }: {
             </span>
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            {/* Notification bell — no unread badge: no real notification
-                backend exists yet (src/services/notification.ts is a stub),
-                so this used to show a fake "3" regardless of reality. */}
-            <div style={{ position: 'relative', cursor: 'pointer' }}>
-              <div style={{ width: 38, height: 38, borderRadius: 11, background: isDark ? '#1F2A25' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Bell size={18} color={isDark ? '#9CA9A2' : '#6B7280'}/>
-              </div>
-            </div>
+            <NotificationBell role="student" />
             {/* Avatar */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
               {user?.avatarUrl ? (

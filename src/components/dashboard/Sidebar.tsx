@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { BookOpen, Calendar, Star, Users, MessageSquare, User, Settings } from 'lucide-react';
 import { useCurrentUser, getInitial, getDisplayName } from '@/hooks/useCurrentUser';
 import { useTheme } from '@/hooks/useTheme';
+import { useNotifications } from '@/hooks/useNotifications';
 
 const NAV_ITEMS = [
   {
@@ -25,9 +26,6 @@ const NAV_ITEMS = [
     icon: <Users size={16}/>,
   },
   {
-    // No badge: no real unread-count source exists yet — messaging isn't wired
-    // to a working backend on this branch (see CLAUDE.md), so this used to show
-    // a fake "2" regardless of reality.
     label: 'Messages', href: '/dashboard/student/messages',
     icon: <MessageSquare size={16}/>,
   },
@@ -44,6 +42,7 @@ const NAV_ITEMS = [
 export default function Sidebar() {
   const pathname = usePathname();
   const user = useCurrentUser();
+  const { unreadMessageCount } = useNotifications();
   const displayName = getDisplayName(user);
   const roleLabel = user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : '';
   const { theme } = useTheme();
@@ -82,6 +81,7 @@ export default function Sidebar() {
           const isActive = pathname === item.href;
           const activeBg = isDark ? 'rgba(16,185,129,0.15)' : '#ECFDF5';
           const hoverBg = isDark ? '#1B2420' : '#F9FAFB';
+          const numericBadge = item.label === 'Messages' ? unreadMessageCount : 0;
           return (
             <Link key={item.label} href={item.href} style={{ textDecoration: 'none' }}>
               <div
@@ -101,6 +101,13 @@ export default function Sidebar() {
                     {item.label}
                   </span>
                 </div>
+                {numericBadge > 0 && (
+                  <span style={{
+                    width: 20, height: 20, borderRadius: '50%', background: '#EF4444',
+                    color: 'white', fontSize: 11, fontWeight: 700,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>{numericBadge}</span>
+                )}
                 {isActive && <div style={{ width: 3, height: 20, background: '#10B981', borderRadius: 99, position: 'absolute', right: 0 }} />}
               </div>
             </Link>
