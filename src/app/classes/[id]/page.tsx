@@ -386,7 +386,7 @@ export default function ClassDetailPage() {
                 <button style={{ background:'linear-gradient(135deg,#10B981,#059669)', color:'white', border:'none', borderRadius:13, padding:'13px 32px', fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans',sans-serif", boxShadow:'0 6px 22px rgba(16,185,129,0.38)', transition:'all 0.25s' }}
                   onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-3px)';}}
                   onMouseLeave={e=>{e.currentTarget.style.transform='translateY(0)';}}>
-                  Enroll Now 
+                  Enroll Now
                 </button>
               </Link>
             </div>
@@ -421,7 +421,7 @@ export default function ClassDetailPage() {
                     <button style={{ width:'100%', marginTop:16, background:'linear-gradient(135deg,#10B981,#059669)', color:'white', border:'none', borderRadius:12, padding:'14px', fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:"'DM Sans',sans-serif", boxShadow:'0 6px 20px rgba(16,185,129,0.38)', transition:'all 0.25s' }}
                       onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-2px)';}}
                       onMouseLeave={e=>{e.currentTarget.style.transform='translateY(0)';}}>
-                      Enroll Now 
+                      Enroll Now
                     </button>
                   </Link>
                   <button onClick={()=>setShowModal(true)} style={{ width:'100%', marginTop:10, background:'none', border:`1.5px solid ${palette.border}`, borderRadius:12, padding:'12px', fontSize:14, fontWeight:600, color:palette.textSecondary, cursor:'pointer', fontFamily:"'DM Sans',sans-serif", transition:'all 0.2s', display:'flex', alignItems:'center', justifyContent:'center', gap:7 }}

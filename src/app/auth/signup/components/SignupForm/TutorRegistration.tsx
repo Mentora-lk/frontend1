@@ -1086,7 +1086,7 @@ export default function TutorRegistration({ googleVerification }: { googleVerifi
             onMouseEnter={(e) => canProceedToNextStep() && handleButtonHoverEnter(e, true)}
             onMouseLeave={(e) => canProceedToNextStep() && handleButtonHoverLeave(e, true)}
           >
-            Next 
+            Next
           </button>
         ) : (
           <button

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import TutorDashboardLayout from '@/components/dashboard/TutorDashboardLayout';
 import { tutorService } from '@/services/tutorService';
@@ -9,6 +9,14 @@ import { usePalette } from '@/hooks/usePalette';
 import { useSocket } from '@/contexts/SocketContext';
 
 export default function RequestsPage() {
+  return (
+    <Suspense fallback={null}>
+      <TutorRequests />
+    </Suspense>
+  );
+}
+
+function TutorRequests() {
   const palette = usePalette();
   const searchParams = useSearchParams();
   const socket = useSocket();
