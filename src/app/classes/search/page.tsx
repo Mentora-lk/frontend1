@@ -1,5 +1,7 @@
 'use client';
 
+import { courseImage } from "@/utils/courseImage";
+
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { X, ChevronRight, ChevronLeft, Search, SlidersHorizontal, LayoutGrid, List } from 'lucide-react';
@@ -43,7 +45,7 @@ function CourseCard({ course, view }: { course: Course; view: 'grid'|'list' }) {
   const palette = usePalette();
   const [hov, setHov] = useState(false);//!creating a variable to remember whether the card is hovered or not
   const sc = SUBJECT_COLORS[course.subject] || '#6B7280';
-  const thumbnail = course.image || 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=400&q=80';
+  const thumbnail = courseImage(course);
 
   if (view === 'list') {
     return (

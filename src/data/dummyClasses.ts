@@ -7,7 +7,7 @@ export const classes = [
       grade: "A/L",
       price: 2500,
       availability: ["Weekends"],
-      image: "/class1.jpg",
+      image: "/images/courses/class1.jpg",
     },
     {
       id: 2,
@@ -17,7 +17,7 @@ export const classes = [
       grade: "A/L",
       price: 3000,
       availability: ["Evening"],
-      image: "/class2.jpg",
+      image: "/images/courses/class2.jpg",
     },
     {
       id: 3,
@@ -27,7 +27,7 @@ export const classes = [
       grade: "University",
       price: 4000,
       availability: ["Weekends"],
-      image: "/class3.jpg",
+      image: "/images/courses/class3.jpg",
     },
     {
       id: 4,
@@ -37,6 +37,6 @@ export const classes = [
       grade: "O/L",
       price: 2000,
       availability: ["Evening"],
-      image: "/class4.jpg",
+      image: "/images/courses/class4.jpg",
     },
   ];

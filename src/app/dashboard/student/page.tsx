@@ -1,5 +1,7 @@
 'use client';
 
+import { courseImage } from "@/utils/courseImage";
+
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Sidebar from '@/components/dashboard/Sidebar';
@@ -32,7 +34,7 @@ type MyClass = {
 function MyClassCard({ cls, view, onCancel, onView }: { cls: MyClass; view: 'grid' | 'list'; onCancel?: () => void; onView?: () => void }) {
   const palette = usePalette();
   const statusColor = cls.status === 'active' ? '#10B981' : cls.status === 'approved' ? '#3B82F6' : '#F59E0B';
-  const thumbnail = cls.image || 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=400&q=80';
+  const thumbnail = courseImage(cls);
 
   return (
     <div

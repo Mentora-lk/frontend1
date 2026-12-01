@@ -1,5 +1,7 @@
 'use client';
 
+import { courseImage } from "@/utils/courseImage";
+
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import TutorDashboardLayout from '@/components/dashboard/TutorDashboardLayout';
@@ -161,7 +163,7 @@ export default function TutorDashboard() {
             {filtered.length > 0 ? filtered.map(cls => {
               const st = STATUS_COLOR[cls.status];
               const progress = Math.round((cls.studentsEnrolled / cls.totalSlots) * 100);
-              const thumbnail = cls.image || 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=400&q=80';
+              const thumbnail = courseImage(cls);
               return view === 'grid' ? (
                 <div key={cls.id} className="class-card-hover" style={{ background:palette.surface, borderRadius:18, boxShadow:'0 4px 20px rgba(0,0,0,0.07)', border:`1px solid ${palette.border}`, overflow:'hidden' }}>
                   <div style={{ position:'relative', height:140, overflow:'hidden' }}>
