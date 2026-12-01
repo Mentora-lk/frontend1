@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { Pin, Trash2, Download, FileText, BarChart3, MessageSquare, BellOff, Settings, Search, Clock, X } from 'lucide-react';
 import DashboardLayout from '@/components/dashboard/DashboardLayout';
-import { discoverCommunities, getMyClasses, getMyDeadlines, getCommunityStats, getCommunityFeed, requestCommunityAccess, cancelCommunityRequest, getMyPendingRequests, togglePostReaction, leaveCommunity } from '@/services/studentCommunityService';
+import { discoverCommunities, getMyClasses, getMyDeadlines, getCommunityStats, getCommunityFeed, requestCommunityAccess, cancelCommunityRequest, getMyPendingRequests, togglePostReaction, leaveCommunity, getPostComments, addPostComment, deletePostComment, submitAssignment } from '@/services/studentCommunityService';
 import { useCommunitySocket } from '@/hooks/useCommunitySocket';
 import { useStudentRequestSocket } from '@/hooks/useStudentRequestSocket';
 import { usePalette } from '@/hooks/usePalette';
@@ -13,6 +14,13 @@ const ALL_TAGS = ['All', 'Physics', 'Maths', 'ICT', 'Technology', 'Design', 'Bac
 
 export default function StudentCommunityPage() {
   const palette = usePalette();
+  const currentUserId = useCurrentUser()?.id;
+  const [uploadDeadline, setUploadDeadline] = useState<any>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [openComments, setOpenComments] = useState<Record<number, any[]>>({});
+  const [commentInputs, setCommentInputs] = useState<Record<number, string>>({});
+  const [loadingComments, setLoadingComments] = useState<Record<number, boolean>>({});
   const [posts, setPosts] = useState<any[]>([]);
   const [communities, setCommunities] = useState<any[]>([]);
   const [activeCommunities, setActiveCommunities] = useState<any[]>([]);
@@ -261,6 +269,57 @@ export default function StudentCommunityPage() {
     return matchesSearch && matchesTag;
   });
 
+  const handleToggleComments = async (postId: number) => {
+    if (openComments[postId]) {
+      // Close comments
+      setOpenComments(prev => { const copy = { ...prev }; delete copy[postId]; return copy; });
+      return;
+    }
+    // Open and fetch comments
+    setLoadingComments(prev => ({ ...prev, [postId]: true }));
+    setOpenComments(prev => ({ ...prev, [postId]: [] }));
+    try {
+      const res = await getPostComments(postId);
+      if (res) setOpenComments(prev => ({ ...prev, [postId]: res }));
+    } catch (err) {
+      console.error("Failed to load comments", err);
+    }
+    setLoadingComments(prev => ({ ...prev, [postId]: false }));
+  };
+
+  const handleAddComment = async (postId: number) => {
+    const content = commentInputs[postId]?.trim();
+    if (!content) return;
+    try {
+      const res = await addPostComment(postId, content);
+      if (res) {
+        setOpenComments(prev => ({ ...prev, [postId]: [...(prev[postId] || []), res] }));
+        setCommentInputs(prev => ({ ...prev, [postId]: '' }));
+        // Update comment count on the post
+        setPosts(prev => prev.map(p => p.id === postId ? { ...p, comment_count: (parseInt(p.comment_count) || 0) + 1 } : p));
+      }
+    } catch (err) {
+      console.error("Failed to add comment", err);
+    }
+  };
+
+  const handleDeleteComment = async (postId: number, commentId: number) => {
+    if (!confirm('Delete this reply?')) return;
+    try {
+      await deletePostComment(postId, commentId);
+      setOpenComments(prev => ({ ...prev, [postId]: prev[postId].filter((c: any) => c.id !== commentId) }));
+      setPosts(prev => prev.map(p => p.id === postId ? { ...p, comment_count: Math.max(0, (parseInt(p.comment_count) || 1) - 1) } : p));
+    } catch (err) {
+      console.error("Failed to delete comment", err);
+    }
+  };
+
+  const filteredCommunities = communities.filter(c => {
+    const matchesSearch = c.name?.toLowerCase().includes(searchQuery.toLowerCase()) || c.tutor_name?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesTag = selectedTag === 'All' || (c.tags && c.tags.includes(selectedTag));
+    return matchesSearch && matchesTag;
+  });
+
   const renderPosts = () => {
     const visiblePosts = posts.filter(post => !hiddenPostIds.includes(post.id));
     return (
@@ -374,6 +433,69 @@ export default function StudentCommunityPage() {
           })()}
 
 
+          <button type="button" className="like-btn" aria-expanded={Boolean(openComments[post.id])} onClick={() => handleToggleComments(post.id)}>
+            <MessageSquare size={14} /> {post.comment_count || 0} replies
+          </button>
+          {/* Comments Section */}
+          {openComments[post.id] && (
+            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed #E5E7EB' }}>
+              {/* Existing comments */}
+              {loadingComments[post.id] ? (
+                <p style={{ fontSize: 12, color: '#9CA3AF', padding: '8px 0' }}>Loading replies...</p>
+              ) : openComments[post.id].length === 0 ? (
+                <p style={{ fontSize: 12, color: '#9CA3AF', fontStyle: 'italic', padding: '4px 0' }}>No replies yet. Be the first!</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 240, overflowY: 'auto', marginBottom: 12 }}>
+                  {openComments[post.id].map((c: any) => (
+                    <div key={c.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                      <div style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, background: c.author_avatar ? `url(${c.author_avatar}) center/cover` : (c.role === 'Tutor' ? 'linear-gradient(135deg,#6366F1,#8B5CF6)' : 'linear-gradient(135deg,#10B981,#059669)'), display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: 11, fontWeight: 700 }}>
+                        {!c.author_avatar && (c.author_name?.charAt(0) || '?')}
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: '#111827' }}>{c.author_name}</span>
+                          <span style={{ fontSize: 10, color: c.role === 'Tutor' ? '#6366F1' : '#10B981', fontWeight: 600 }}>{c.role}</span>
+                          <span style={{ fontSize: 10, color: '#9CA3AF' }}>· {new Date(c.created_at).toLocaleString()}</span>
+                          {/* Delete button — only for comment's own author */}
+                          {currentUserId && Number(c.author_id) === Number(currentUserId) && (
+                            <button
+                              onClick={() => handleDeleteComment(post.id, c.id)}
+                              title="Delete reply"
+                              style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: '#D1D5DB', padding: '2px 4px', borderRadius: 4, display: 'flex', alignItems: 'center', transition: 'color 0.15s' }}
+                              onMouseEnter={e => (e.currentTarget.style.color = '#EF4444')}
+                              onMouseLeave={e => (e.currentTarget.style.color = '#D1D5DB')}
+                            >
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                            </button>
+                          )}
+                        </div>
+                        <p style={{ fontSize: 13, color: '#374151', lineHeight: 1.5, margin: 0 }}>{c.content}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {/* Comment input */}
+              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+                <input
+                  value={commentInputs[post.id] || ''}
+                  onChange={e => setCommentInputs(prev => ({ ...prev, [post.id]: e.target.value }))}
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleAddComment(post.id); } }}
+                  placeholder="Write a reply..."
+                  style={{ flex: 1, border: '1.5px solid #E5E7EB', borderRadius: 10, padding: '9px 14px', fontSize: 13, fontFamily: "'DM Sans', sans-serif", outline: 'none', background: '#FAFAFA', transition: 'border-color 0.2s' }}
+                  onFocus={e => e.currentTarget.style.borderColor = '#10B981'}
+                  onBlur={e => e.currentTarget.style.borderColor = '#E5E7EB'}
+                />
+                <button
+                  onClick={() => handleAddComment(post.id)}
+                  disabled={!commentInputs[post.id]?.trim()}
+                  style={{ background: '#10B981', border: 'none', borderRadius: 10, padding: '9px 16px', color: 'white', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans', sans-serif", opacity: commentInputs[post.id]?.trim() ? 1 : 0.4, transition: 'opacity 0.2s' }}
+                >
+                  Reply
+                </button>
+              </div>
+            </div>
+          )}
         </div>
         ))}
       </>
@@ -383,7 +505,7 @@ export default function StudentCommunityPage() {
   return (
     <DashboardLayout title="Community" subtitle="Connect, discover, and learn with fellow students on Mentora.lk.">
       <style>{`
-        .post-card { transition: all 0.22s; } 
+        .post-card { transition: all 0.22s; }
         .post-card:hover { box-shadow: 0 8px 32px rgba(0,0,0,0.1)!important; }
         .like-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 9px; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
         .like-btn:hover { background: ${palette.surfaceAlt}; }
@@ -571,6 +693,35 @@ export default function StudentCommunityPage() {
             </div>
           )}
 
+          {deadlines.length > 0 && (
+            <section style={{ background: palette.surface, borderRadius: 20, padding: 22, boxShadow: palette.shadow }}>
+              <h2 style={{ color: palette.textPrimary, fontSize: 16 }}>Assignment deadlines</h2>
+              {deadlines.map(d => {
+                const isSubmitted = d.submitted;
+                return (
+                  <div
+                    key={d.id}
+                    style={{ display: 'flex', gap: 12, paddingBottom: 12, borderBottom: '1px solid #F3F4F6', cursor: isSubmitted ? 'default' : 'pointer', transition: 'background 0.2s', padding: '8px', opacity: isSubmitted ? 0.7 : 1 }}
+                    onClick={() => { if (!isSubmitted) setUploadDeadline(d); }}
+                    onMouseOver={e => { if (!isSubmitted) e.currentTarget.style.background = '#F9FAFB'; }}
+                    onMouseOut={e => { if (!isSubmitted) e.currentTarget.style.background = 'transparent'; }}
+                    title={isSubmitted ? "Assignment submitted" : "Click to upload assignment"}
+                  >
+                    <div style={{ width: 4, background: isSubmitted ? '#10B981' : '#EF4444', borderRadius: 2 }} />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <p style={{ fontSize: 13, fontWeight: 700, color: palette.textPrimary, margin: '0 0 4px 0', lineHeight: 1.3, textDecoration: isSubmitted ? 'line-through' : 'none' }}>{d.title}</p>
+                        {isSubmitted && <span style={{ fontSize: 10, fontWeight: 700, color: '#10B981', background: '#D1FAE5', padding: '2px 6px', borderRadius: 4, marginLeft: 8 }}>Done</span>}
+                      </div>
+                      <p style={{ fontSize: 12, color: palette.textSecondary, margin: 0 }}>{new Date(d.due_date).toLocaleString()}</p>
+                      <p style={{ fontSize: 11, color: '#10B981', marginTop: 4, margin: 0 }}>{d.community_name}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
           {/* Active Communities Widget */}
           <div style={{ background: palette.surface, borderRadius: 20, padding: 22, boxShadow: palette.shadow, border: `1px solid ${palette.border}` }}>
             <p style={{ fontFamily: "'Playfair Display',serif", fontSize: 12, fontWeight: 700, color: palette.textMuted, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 16 }}>Active Communities</p>
@@ -605,6 +756,73 @@ export default function StudentCommunityPage() {
 
         </div>
       </div>
+
+      {/* Upload Assignment Modal */}
+      {uploadDeadline && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ background: palette.surface, borderRadius: 20, width: '100%', maxWidth: 500, padding: 30, boxShadow: '0 10px 40px rgba(0,0,0,0.1)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
+              <div>
+                <h2 style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, fontWeight: 700, color: palette.textPrimary, margin: '0 0 8px 0' }}>Upload Assignment</h2>
+                <p style={{ fontSize: 14, color: '#6B7280', margin: 0 }}>{uploadDeadline.title} • {uploadDeadline.community_name}</p>
+              </div>
+              <button onClick={() => { setUploadDeadline(null); setSelectedFile(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF' }}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+              </button>
+            </div>
+
+            <label style={{ display: 'block', border: '2px dashed #E5E7EB', borderRadius: 12, padding: 40, textAlign: 'center', marginBottom: 20, cursor: 'pointer', background: '#F9FAFB' }}>
+              <input type="file" style={{ display: 'none' }} accept=".pdf,.docx,.zip" onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                  setSelectedFile(e.target.files[0]);
+                }
+              }} />
+              {selectedFile ? (
+                <>
+                  <div style={{ width: 48, height: 48, background: '#D1FAE5', color: '#10B981', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+                  </div>
+                  <p style={{ fontSize: 14, fontWeight: 700, color: '#0F766E', margin: '0 0 4px 0' }}>{selectedFile.name}</p>
+                  <p style={{ fontSize: 12, color: '#9CA3AF', margin: 0 }}>Click to change file</p>
+                </>
+              ) : (
+                <>
+                  <div style={{ width: 48, height: 48, background: '#E0F2FE', color: '#0EA5E9', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
+                  </div>
+                  <p style={{ fontSize: 14, fontWeight: 600, color: '#374151', margin: '0 0 4px 0' }}>Choose a file</p>
+                  <p style={{ fontSize: 12, color: '#9CA3AF', margin: 0 }}>PDF, DOCX, or ZIP (Max 10MB)</p>
+                </>
+              )}
+            </label>
+
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+              <button onClick={() => { setUploadDeadline(null); setSelectedFile(null); }} style={{ padding: '10px 16px', background: 'white', border: '1px solid #E5E7EB', borderRadius: 10, fontSize: 14, fontWeight: 600, color: '#374151', cursor: 'pointer' }} disabled={isSubmitting}>Cancel</button>
+              <button onClick={async () => {
+                if (!selectedFile) {
+                  alert('Please select a file first.');
+                  return;
+                }
+                try {
+                  setIsSubmitting(true);
+                  await submitAssignment(uploadDeadline.id, selectedFile);
+                  setToastMessage(`Assignment "${selectedFile.name}" uploaded successfully!`);
+                  setDeadlines(prev => prev.map(d => d.id === uploadDeadline.id ? { ...d, submitted: true } : d));
+                  setUploadDeadline(null);
+                  setSelectedFile(null);
+                } catch (err) {
+                  console.error(err);
+                  alert('Failed to submit assignment. Please try again.');
+                } finally {
+                  setIsSubmitting(false);
+                }
+              }} style={{ padding: '10px 24px', background: '#0F766E', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, color: 'white', cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: (selectedFile && !isSubmitting) ? 1 : 0.6 }} disabled={!selectedFile || isSubmitting}>
+                {isSubmitting ? 'Submitting...' : 'Submit'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </DashboardLayout>
   );

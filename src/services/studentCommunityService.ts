@@ -87,3 +87,35 @@ export const togglePostReaction = async (postId: string | number) => {
         headers: getAuthHeaders()
     });
 };
+
+export const getPostComments = async (postId: string | number) => {
+    return apiCall<any>(`/api/student/posts/${postId}/comments`, {
+        method: "GET",
+        headers: getAuthHeaders()
+    });
+};
+
+export const addPostComment = async (postId: string | number, content: string) => {
+    return apiCall<any>(`/api/student/posts/${postId}/comments`, {
+        method: "POST",
+        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify({ content })
+    });
+};
+
+export const deletePostComment = async (postId: string | number, commentId: string | number) => {
+    return apiCall<any>(`/api/student/posts/${postId}/comments/${commentId}`, {
+        method: "DELETE",
+        headers: getAuthHeaders()
+    });
+};
+
+export const submitAssignment = async (deadlineId: string | number, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return apiCall(`/api/student/deadlines/${deadlineId}/submit`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body,
+    });
+};
